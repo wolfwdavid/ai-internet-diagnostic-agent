@@ -90,13 +90,20 @@ def diagnose(
 ) -> None:
     """Diagnose the most-recent flagged drop (or live snapshot if none).
 
-    Without --cloud: local-only inference (Phase 4 path).
+    Without --cloud, or with consent=local: local-only inference (Phase 4 path).
     With --cloud: SSE upload to the Space; on tenacity exhaustion falls back
     to the local-only path (D-LIVE-04) with the amber Local-mode banner.
     """
     if consent is not None and consent not in ("local", "redacted", "ssid"):
         raise typer.BadParameter(f"--consent must be one of local|redacted|ssid (got {consent!r})")
     chosen: ConsentLevel = prompt_consent(non_interactive=consent)  # type: ignore[arg-type]
+
+    if cloud and chosen == "local":
+        # Consent is authoritative: local means nothing leaves this machine.
+        console.print(
+            "[yellow]consent=local — ignoring --cloud; nothing will be uploaded.[/yellow]"
+        )
+        cloud = False
 
     if cloud:
         _run_cloud_diagnosis(consent=chosen, space_id=space_id, pair_code=pair_code)
