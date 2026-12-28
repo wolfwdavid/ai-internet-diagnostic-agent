@@ -43,19 +43,27 @@ _Trained models (blue) sit at the visual gravity center of the pipeline. The LLM
 <!-- ABOVE_THE_FOLD_END -->
 # AI Internet Diagnostic — Agent
 
-Cross-platform local agent (Windows / macOS / Linux) that collects enterprise-Wi-Fi telemetry and either runs full local diagnosis (no network egress — privacy-by-default) or streams `TelemetryFrame`s to the [Hugging Face Space](https://huggingface.co/spaces/WolfDavid/ai-internet-diagnostic) for live diagnosis.
+Cross-platform local agent (Windows / macOS / Linux) that collects enterprise-Wi-Fi telemetry and either runs full local diagnosis (no network egress — privacy-by-default) or streams `TelemetryFrame`s to the [Hugging Face Space](https://huggingface.co/spaces/WolfDavid/wifi-diag) for live diagnosis.
 
-**Phase 1 status:** Skeleton only. Per-OS collectors land in Phase 4; agent ↔ Space SSE transport in Phase 5.
+**Status:** Per-OS collectors (Windows / macOS / Linux), the background daemon, local inference (LightGBM classifier + templated, LLM-free narrator) and the cloud upload path (`agent diagnose --cloud`, SSE to the Space with fallback to local) are implemented on `main`. Consent `local` (the default) blocks upload even when `--cloud` is passed. The model is downloaded from the Hugging Face Hub on first run, at a revision pinned to a commit sha, and read from the local cache after that.
+
+**About the results above:** the Macro F1 (0.974) and ECE (0.28) figures come from the model repo ([`artifacts/eval_metrics.json`](https://huggingface.co/WolfDavid/ai-internet-diagnostic-model/blob/main/artifacts/eval_metrics.json)), measured on synthetic data only. They cannot be reproduced from this repo, and the real-network figure is still pending. An ECE of 0.28 means the confidence scores are poorly calibrated — read a verdict's confidence as a rough ranking, not a probability. The "Anthropic Haiku 4.5 narrator" in the diagram is not part of this agent: the local path uses the templated narrator and has no `anthropic` dependency.
+
+## Known limitations
+
+- `network_mode` is a hard-coded `"enterprise"` on every OS, and `rssi_dbm` is a hard-coded `-65` on Windows and Linux (`agent/collectors/baseline.py`); only the macOS collector reads a real RSSI.
+- Drop detection is not wired: `buffer.flag_drop` exists but nothing in the daemon calls it, so `agent diagnose` works on a snapshot of recent frames, not on a detected drop.
+- Categorical features are integer-encoded per telemetry window at inference time (`agent/inference.py`), so the codes may not match the encoding the classifier was trained with.
 
 ## Pin posture
 
-- `wifi-diag-schema>=1.0.0,<2.0.0` (D-13) — `[tool.uv.sources]` defaults to sibling-source path during local dev; CI swaps to PyPI install once published.
+- `wifi-diag-schema>=1.2,<2.0` (D-13), installed from PyPI.
 - Python 3.13 (D-15).
-- Per-OS extras: `pip install ai-internet-diagnostic-agent[windows]` / `[macos]` / `[linux]` — currently empty placeholders, populated in Phase 4.
+- Per-OS extras: `pip install ai-internet-diagnostic-agent[windows]` / `[macos]` / `[linux]`. The package is not on PyPI yet (checked 2026-12-28); until it is, install from a clone of this repo, e.g. `pip install ".[windows]"`.
 
 ## HF mirror status
 
-Per CONTEXT D-11: agent's HF Hub mirror is deferred. Install path is GitHub-driven; no `release.yml` ships in Phase 1. Phase 4 plan 04-* will add an HF mirror once the agent has installable per-OS collectors that benefit from a discoverable HF surface.
+Per CONTEXT D-11: agent's HF Hub mirror is deferred. Install path is GitHub-driven; no `release.yml` ships in this repo.
 
 ## Supported platforms
 
@@ -93,10 +101,10 @@ See [PRIVACY.md](PRIVACY.md) for full data-flow documentation. `agent privacy` p
 
 1. `pip install ai-internet-diagnostic-agent[<your-os>]` (windows / macos / linux extras)
 2. `agent start` — launches the background daemon
-3. After your next disconnect: `agent diagnose` — prints a verdict locally (default consent: Local — nothing leaves your laptop)
+3. After your next disconnect: `agent diagnose` — prints a verdict locally (default consent: Local — no telemetry leaves your laptop)
 4. `agent stop` — terminates the daemon
 
-Cloud-share consent options are visibly disabled in v1 (Phase 4) and labeled `[Phase 5]`. Phase 5 wires the live SSE transport to the [WolfDavid/wifi-diag](https://huggingface.co/spaces/WolfDavid/wifi-diag) Space.
+Cloud-share consent options (`redacted`, `ssid`) are selectable; pair one with `agent diagnose --cloud` to stream the telemetry window over SSE to the [WolfDavid/wifi-diag](https://huggingface.co/spaces/WolfDavid/wifi-diag) Space.
 
 ## License
 
