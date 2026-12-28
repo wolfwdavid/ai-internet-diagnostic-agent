@@ -225,6 +225,6 @@ def run_local_inference(window: list[TelemetryFrame]) -> Verdict:
     stub_verdict = _predict_verdict_impl(classifier_path, window)
 
     # 2. Narrate locally — templated narrator is LLM-free.
-    narrated = narrate_templated(stub_verdict, window)
+    narrated = narrate_templated(stub_verdict, [f.model_dump() for f in window])
 
     return narrated
