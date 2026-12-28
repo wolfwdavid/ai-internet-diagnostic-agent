@@ -25,7 +25,8 @@ def _make_window(synthetic_frame, n: int = 30):
 
 
 def test_local_inference_produces_valid_verdict(tmp_state_dir, synthetic_frame, mocker):
-    """Mocked: confirms run_local_inference wires classifier output -> narrator -> Verdict."""
+    """Classifier mocked, narrator real: confirms run_local_inference wires
+    classifier output -> narrate_templated -> Verdict with evidence."""
     # Build a stub Verdict matching the schema (top_class + confidence + top_k + non-empty
     # headline/suggested_fix — the schema requires all of these).
     stub_verdict = Verdict(
@@ -40,14 +41,7 @@ def test_local_inference_produces_valid_verdict(tmp_state_dir, synthetic_frame, 
         suggested_fix="Pre-narrator stub: narrator will replace.",
         evidence=[],
     )
-    narrated = stub_verdict.model_copy(
-        update={
-            "headline": "Your school's 802.1X session failed",
-            "suggested_fix": "Re-enter your school credentials",
-        }
-    )
     mocker.patch("agent.inference._predict_verdict_impl", return_value=stub_verdict)
-    mocker.patch("agent.inference.narrate_templated", return_value=narrated)
     mocker.patch("agent.model_loader.path_for", return_value="/tmp/fake.joblib")
 
     from agent.inference import run_local_inference
@@ -56,7 +50,13 @@ def test_local_inference_produces_valid_verdict(tmp_state_dir, synthetic_frame, 
     verdict = run_local_inference(window)
     assert isinstance(verdict, Verdict)
     assert len(verdict.top_k) >= 1
-    assert verdict.headline  # filled by narrator
+    assert verdict.headline != stub_verdict.headline  # filled by narrator
+    # The real narrator must find the telemetry values (frames reach it as dicts).
+    assert {e.telemetry_path for e in verdict.evidence} == {
+        "auth_event_class",
+        "rssi_dbm",
+        "ping_continuity.packet_loss_pct",
+    }
 
 
 def test_inference_does_not_import_anthropic(tmp_state_dir, synthetic_frame):

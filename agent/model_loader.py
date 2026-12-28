@@ -36,7 +36,8 @@ except ImportError:  # huggingface_hub < 0.25 keeps these under .utils
     )
 
 MODEL_REPO = "WolfDavid/ai-internet-diagnostic-model"
-MODEL_REVISION = "v1.0.0"
+# Commit sha, not the tag: tags are mutable and the artifact is loaded with joblib.
+MODEL_REVISION = "8aa06f555c79ba3f74f36c27555bd4f6e04002a8"  # tag v1.0.0
 
 
 def _cache_dir() -> Path:
