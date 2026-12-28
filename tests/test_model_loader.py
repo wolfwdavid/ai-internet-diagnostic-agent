@@ -1,7 +1,7 @@
 """Model loader tests (AGENT-06) — mocked snapshot_download.
 
 Verifies:
-- MODEL_REVISION pinned to v1.0.0 (Pitfall 7 — HF Hub revision drift).
+- MODEL_REVISION pinned to the v1.0.0 commit sha (Pitfall 7 — HF Hub revision drift).
 - Local-first fallback: snapshot_download(local_files_only=True) called FIRST,
   network call only on LocalEntryNotFoundError.
 - path_for() returns artifacts/<name> under the snapshot directory.
@@ -28,7 +28,10 @@ from agent.model_loader import (
 def test_revision_pinned_to_v1_0_0():
     from agent.model_loader import MODEL_REPO, MODEL_REVISION
 
-    assert MODEL_REVISION == "v1.0.0", f"Pitfall 7 — MODEL_REVISION drifted: {MODEL_REVISION!r}"
+    # Immutable commit sha that the v1.0.0 tag points to (tags can be moved).
+    assert MODEL_REVISION == "8aa06f555c79ba3f74f36c27555bd4f6e04002a8", (
+        f"Pitfall 7 — MODEL_REVISION drifted: {MODEL_REVISION!r}"
+    )
     assert MODEL_REPO == "WolfDavid/ai-internet-diagnostic-model"
 
 
@@ -55,8 +58,8 @@ def test_local_files_only_first_then_network_fallback(tmp_state_dir, mocker, tmp
     second_kwargs = mock_dl.call_args_list[1].kwargs
     assert first_kwargs["local_files_only"] is True
     assert second_kwargs["local_files_only"] is False
-    assert first_kwargs["revision"] == "v1.0.0"
-    assert second_kwargs["revision"] == "v1.0.0"
+    assert first_kwargs["revision"] == "8aa06f555c79ba3f74f36c27555bd4f6e04002a8"
+    assert second_kwargs["revision"] == "8aa06f555c79ba3f74f36c27555bd4f6e04002a8"
 
 
 def test_local_files_only_succeeds_no_network_call(tmp_state_dir, mocker, tmp_path):
